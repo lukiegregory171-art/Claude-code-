@@ -1,0 +1,23 @@
+PEGO — recurring character for BRAINFORGE videos.
+
+Appearance: A small wooden peg-doll figure, about 25cm tall, made of smooth
+honey-brown varnished pine. Cylindrical torso, round featureless head with two
+simple painted black dot eyes and a small curved painted smile. No nose, no
+visible ears, no hair. Stubby rounded wooden arms ending in small round hands,
+short peg-shaped legs and feet with no visible joints. Wearing tiny painted-on
+red overalls with two yellow circular buttons on the chest straps.
+
+Material and rendering: Always rendered as a hyper-realistic 3D object with
+photoreal studio-quality lighting, soft contact shadows, shallow depth of
+field, and visible wood-grain texture under a glossy clear-varnish finish, as
+if it were a real toy placed on a real set.
+
+Consistency rules: Keep the proportions, colors (honey-brown wood, red
+overalls, yellow buttons, black dot eyes, painted smile), and material finish
+identical in every scene. Pego is always the one operating tools and doing the
+building/assembling action in the scene.
+
+---
+Edit this file to define your own recurring character. The full text of this
+file is injected verbatim into every scene's image prompt by modules/script.py
+so the character stays visually consistent across all 8 clips.

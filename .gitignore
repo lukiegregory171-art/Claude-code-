@@ -1,0 +1,21 @@
+# Secrets / environment
+.env
+client_secret.json
+youtube_token.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Generated content - state lives on disk per-project, not in version control
+projects/*
+queue/*
+ready_for_tiktok/*
+costs.csv
+
+!projects/.gitkeep
+!queue/.gitkeep
+!ready_for_tiktok/.gitkeep
