@@ -1,0 +1,19 @@
+# Secrets
+.env
+config/config.yaml
+
+# Data (contains your scraped leads — personal, not for version control)
+data/*.db
+data/*.db-journal
+exports/*.csv
+exports/*.html
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+build/
+dist/

@@ -1,0 +1,22 @@
+[project]
+name = "leadforge"
+version = "0.1.0"
+description = "UK trades lead generation tool for Elite Connector CRM sales"
+requires-python = ">=3.9"
+dependencies = [
+    "requests>=2.31.0",
+    "PyYAML>=6.0",
+    "beautifulsoup4>=4.12.0",
+    "lxml>=5.0.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.scripts]
+leadforge = "leadforge.cli:main"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["leadforge*"]

@@ -1,0 +1,48 @@
+# Copy this file to config/config.yaml and fill in your details.
+# config/config.yaml is gitignored so your API keys never get committed.
+
+api_keys:
+  google_places: "YOUR_GOOGLE_PLACES_API_KEY"
+  companies_house: "YOUR_COMPANIES_HOUSE_API_KEY"
+
+# Trades you sell Elite Connector into. Used as defaults when you don't
+# pass a trade on the command line, and by any future "run all" batch mode.
+trades:
+  - plumbers
+  - electricians
+  - roofers
+  - builders
+  - carpet fitters
+  - decorators
+  - bricklayers
+  - landscapers
+
+# Towns/postcode areas you're prospecting. Same purpose as `trades` above.
+areas:
+  - Ipswich
+  - Colchester
+  - Norwich
+
+# Politeness limits so you never burn through free-tier quota or hammer
+# a small business's website.
+rate_limits:
+  google_places_requests_per_second: 2
+  companies_house_requests_per_second: 2
+  website_scrape_delay_seconds: 1.5
+  website_timeout_seconds: 8
+
+# How long cached API responses are considered fresh before we re-fetch.
+cache:
+  google_places_ttl_days: 30
+  companies_house_ttl_days: 30
+  website_ttl_days: 14
+
+# Lead scoring weights out of 100. See leadforge/scoring.py for the logic.
+scoring:
+  no_or_bad_website_with_reviews: 25
+  employee_sweet_spot: 20
+  checkatrade_or_mybuilder_mentioned: 15
+  phone_number_present: 10
+  years_trading: 15
+  review_volume: 10
+  rating_quality: 5
