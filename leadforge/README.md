@@ -63,6 +63,9 @@ leadforge list --status new
 # Build the dashboard (opens in your browser automatically)
 leadforge dashboard
 
+# Check this month's estimated Google Places spend
+leadforge usage
+
 # Update pipeline status as you work leads
 leadforge status 12 "called" --notes "Left voicemail"
 leadforge status 12 "demo booked" --callback 2026-07-10
@@ -91,6 +94,27 @@ With only Google Places data available, the 100 points break down as:
 | Rating quality | 5 | 4.3+ full, 3.8+ half |
 
 Weights are configurable in `config/config.yaml` under `scoring:`.
+
+## Budget guard
+
+`config/config.yaml` has a `budget.google_places_monthly_usd_cap` setting
+(default $15). Every `scrape` run:
+
+1. Prints your spend so far this month, the cap, and a worst-case cost
+   estimate for the scrape you're about to run.
+2. If that estimate could exceed your remaining budget, asks you to confirm
+   before continuing (skip with `--yes`).
+3. Enforces a **hard per-call limit** regardless of what you answer — if a
+   scrape is mid-flight and the next live API call would actually push you
+   over the cap, it stops immediately and keeps whatever leads it already
+   fetched. You'll never get billed past the cap because of a bad estimate.
+
+Cached responses (repeat scrapes of the same trade/area within the TTL
+window) never count against the budget, since no real API call happens.
+
+Run `leadforge usage` any time to see this month's call counts and spend.
+Set the cap to `0` or remove the `budget:` section to disable the guard
+(not recommended unless you're watching billing yourself).
 
 ## Project layout
 

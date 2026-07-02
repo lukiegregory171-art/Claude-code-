@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 import yaml
 from dotenv import load_dotenv
@@ -64,6 +64,7 @@ class Config:
     rate_limits: RateLimits = field(default_factory=RateLimits)
     cache: CacheTTL = field(default_factory=CacheTTL)
     scoring: ScoringWeights = field(default_factory=ScoringWeights)
+    google_places_monthly_cap: Optional[float] = None
 
 
 def _ensure_config_file_exists() -> None:
@@ -125,6 +126,10 @@ def load_config() -> Config:
         rating_quality=int(scoring_raw.get("rating_quality", 5)),
     )
 
+    budget_raw = raw.get("budget", {}) or {}
+    monthly_cap = budget_raw.get("google_places_monthly_usd_cap")
+    google_places_monthly_cap = float(monthly_cap) if monthly_cap else None
+
     return Config(
         google_places_key=google_key,
         companies_house_key=ch_key,
@@ -133,6 +138,7 @@ def load_config() -> Config:
         rate_limits=rate_limits,
         cache=cache,
         scoring=scoring,
+        google_places_monthly_cap=google_places_monthly_cap,
     )
 
 

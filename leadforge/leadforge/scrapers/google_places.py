@@ -11,6 +11,7 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
+from .. import budget
 from ..cache import CachedSession
 
 TEXT_SEARCH_URL = "https://maps.googleapis.com/maps/api/place/textsearch/json"
@@ -91,12 +92,18 @@ def search_businesses(
     session: CachedSession,
     api_key: str,
     max_results: int = 60,
-) -> list[PlaceSummary]:
+) -> tuple[list[PlaceSummary], bool]:
     """Text-search Google Places for `<trade> in <area>, UK`.
 
     Follows pagination tokens (Google caps at 20 results/page, 3 pages max
     = 60 results). Each page after the first requires a short delay before
     the next_page_token becomes valid, per Google's docs.
+
+    Returns (results, budget_stopped_early). If the monthly budget cap is
+    hit partway through pagination, already-fetched results are returned
+    with the flag set. If it's hit on the very first page (nothing fetched
+    at all), BudgetExceededError propagates instead since there's nothing
+    to return.
     """
     if not api_key:
         raise GooglePlacesError(
@@ -115,7 +122,18 @@ def search_businesses(
             # Google requires a short delay before a page token becomes valid.
             time.sleep(2)
 
-        payload = session.get_json(TEXT_SEARCH_URL, params=params)
+        try:
+            payload = session.get_json(
+                TEXT_SEARCH_URL,
+                params=params,
+                cost=budget.TEXT_SEARCH_COST_USD,
+                call_type="text_search",
+            )
+        except budget.BudgetExceededError:
+            if results:
+                return results, True
+            raise
+
         _check_status(payload, f"Places text search for '{query}'")
 
         for item in payload.get("results", []):
@@ -130,13 +148,13 @@ def search_businesses(
                 )
             )
             if len(results) >= max_results:
-                return results
+                return results, False
 
         next_page_token = payload.get("next_page_token")
         if not next_page_token:
             break
 
-    return results
+    return results, False
 
 
 def get_place_details(
@@ -148,7 +166,12 @@ def get_place_details(
         raise GooglePlacesError("No Google Places API key configured.")
 
     params = {"place_id": place_id, "key": api_key, "fields": DETAILS_FIELDS}
-    payload = session.get_json(PLACE_DETAILS_URL, params=params)
+    payload = session.get_json(
+        PLACE_DETAILS_URL,
+        params=params,
+        cost=budget.PLACE_DETAILS_COST_USD,
+        call_type="place_details",
+    )
     _check_status(payload, f"Places details for {place_id}")
 
     result = payload.get("result", {})
@@ -178,11 +201,23 @@ def find_leads(
     session: CachedSession,
     api_key: str,
     max_results: int = 60,
-) -> list[PlaceDetails]:
+) -> tuple[list[PlaceDetails], bool]:
     """Search + fetch details for every result. This is the main entry point
-    other modules (db, scoring) should call."""
-    summaries = search_businesses(trade, area, session, api_key, max_results=max_results)
+    other modules (db, scoring) should call.
+
+    Returns (details, budget_stopped_early). If the budget cap is hit while
+    fetching details for a later business, results gathered so far are
+    still returned with the flag set.
+    """
+    summaries, search_stopped = search_businesses(
+        trade, area, session, api_key, max_results=max_results
+    )
     details = []
+    details_stopped = False
     for summary in summaries:
-        details.append(get_place_details(summary.place_id, session, api_key))
-    return details
+        try:
+            details.append(get_place_details(summary.place_id, session, api_key))
+        except budget.BudgetExceededError:
+            details_stopped = True
+            break
+    return details, search_stopped or details_stopped

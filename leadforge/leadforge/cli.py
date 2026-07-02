@@ -13,6 +13,7 @@ import argparse
 import sys
 import webbrowser
 
+from . import budget
 from . import config as cfg
 from .cache import CachedSession
 from .db import Lead, VALID_STATUSES, connect, list_leads, update_status, add_note
@@ -25,16 +26,37 @@ def cmd_scrape(args: argparse.Namespace) -> int:
     cfg.ensure_dirs()
     conn = connect(cfg.DB_PATH)
 
+    cap = conf.google_places_monthly_cap
+    if cap:
+        spent = budget.month_spend(conn)
+        remaining = cap - spent
+        estimated = budget.estimate_scrape_cost(args.max)
+        print(
+            f"Budget: ${spent:.2f} spent this month of ${cap:.2f} cap "
+            f"(${remaining:.2f} remaining). This scrape could cost up to ${estimated:.2f}."
+        )
+        if estimated > remaining and not args.yes:
+            answer = input(
+                "This scrape's worst-case cost exceeds your remaining budget. "
+                "Actual cost is usually lower, and a hard per-call cap will stop it "
+                "early regardless. Continue? [y/N] "
+            )
+            if answer.strip().lower() != "y":
+                print("Aborted.")
+                return 1
+
+    guard = budget.BudgetGuard(conn, cap) if cap else None
     session = CachedSession(
         conn=conn,
         source="google_places",
         ttl_days=conf.cache.google_places_ttl_days,
         requests_per_second=conf.rate_limits.google_places_requests_per_second,
+        budget_guard=guard,
     )
 
     print(f"Searching Google Places for '{args.trade}' in '{args.area}'...")
     try:
-        details_list = google_places.find_leads(
+        details_list, budget_stopped = google_places.find_leads(
             args.trade,
             args.area,
             session,
@@ -43,6 +65,9 @@ def cmd_scrape(args: argparse.Namespace) -> int:
         )
     except google_places.GooglePlacesError as exc:
         print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    except budget.BudgetExceededError as exc:
+        print(f"Stopped before any results: {exc}", file=sys.stderr)
         return 1
 
     if not details_list:
@@ -81,6 +106,33 @@ def cmd_scrape(args: argparse.Namespace) -> int:
         f"Done. {new_count} new leads, {updated_count} already known (refreshed). "
         f"Run 'leadforge list' or 'leadforge dashboard' to view them."
     )
+    if budget_stopped:
+        print(
+            "Note: stopped early because continuing would exceed your monthly "
+            "Google Places budget cap. Leads found before that point were saved. "
+            "Run 'leadforge usage' to see this month's spend.",
+            file=sys.stderr,
+        )
+    return 0
+
+
+def cmd_usage(args: argparse.Namespace) -> int:
+    conf = cfg.load_config()
+    cfg.ensure_dirs()
+    conn = connect(cfg.DB_PATH)
+
+    spent = budget.month_spend(conn)
+    counts = budget.month_call_counts(conn)
+    cap = conf.google_places_monthly_cap
+
+    print(f"Google Places usage this month ({budget.current_year_month()}):")
+    print(f"  Text search calls:   {counts.get('text_search', 0)}")
+    print(f"  Place details calls: {counts.get('place_details', 0)}")
+    print(f"  Estimated spend:     ${spent:.2f}")
+    if cap:
+        print(f"  Monthly cap:         ${cap:.2f} ({spent / cap * 100:.0f}% used)")
+    else:
+        print("  Monthly cap:         none set (config.yaml -> budget.google_places_monthly_usd_cap)")
     return 0
 
 
@@ -162,7 +214,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_scrape.add_argument("trade", help='e.g. "carpet fitters"')
     p_scrape.add_argument("area", help='UK town or postcode, e.g. "Ipswich"')
     p_scrape.add_argument("--max", type=int, default=60, help="Max results (default 60)")
+    p_scrape.add_argument(
+        "--yes", action="store_true", help="Skip the budget confirmation prompt"
+    )
     p_scrape.set_defaults(func=cmd_scrape)
+
+    p_usage = sub.add_parser("usage", help="Show this month's Google Places spend")
+    p_usage.set_defaults(func=cmd_usage)
 
     p_list = sub.add_parser("list", help="List stored leads")
     p_list.add_argument("--status", choices=VALID_STATUSES)

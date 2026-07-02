@@ -31,6 +31,13 @@ rate_limits:
   website_scrape_delay_seconds: 1.5
   website_timeout_seconds: 8
 
+# Hard cap on estimated monthly Google Places spend (USD). Once this month's
+# tracked spend + a call's cost would exceed the cap, LEADFORGE refuses to
+# make that call — already-fetched leads in the same scrape are still saved.
+# Set to 0 or remove to disable the guard entirely (not recommended).
+budget:
+  google_places_monthly_usd_cap: 15
+
 # How long cached API responses are considered fresh before we re-fetch.
 cache:
   google_places_ttl_days: 30

@@ -52,6 +52,7 @@ class CachedSession:
     requests_per_second: float = 2.0
     user_agent: str = "LeadForge/0.1 (+personal lead-gen tool)"
     timeout: float = 10.0
+    budget_guard: Optional[Any] = None
 
     def __post_init__(self) -> None:
         self._limiter = RateLimiter(self.requests_per_second)
@@ -95,12 +96,22 @@ class CachedSession:
         )
         self.conn.commit()
 
-    def get_json(self, url: str, params: Optional[dict] = None, force_refresh: bool = False) -> Any:
+    def get_json(
+        self,
+        url: str,
+        params: Optional[dict] = None,
+        force_refresh: bool = False,
+        cost: float = 0.0,
+        call_type: str = "",
+    ) -> Any:
         key = _cache_key(self.source, url, params)
         if not force_refresh:
             cached = self._get_cached(key)
             if cached is not None:
                 return json.loads(cached)
+
+        if self.budget_guard is not None and cost > 0:
+            self.budget_guard.check(cost)
 
         self._limiter.wait()
         resp = requests.get(
@@ -112,6 +123,10 @@ class CachedSession:
         resp.raise_for_status()
         data = resp.json()
         self._store(key, resp.url, json.dumps(data))
+
+        if self.budget_guard is not None and cost > 0:
+            self.budget_guard.record(call_type or self.source, cost)
+
         return data
 
     def get_json_with_auth(
